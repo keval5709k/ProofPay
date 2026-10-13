@@ -1,0 +1,25 @@
+{
+  "name": "proofpay",
+  "version": "1.0.0",
+  "description": "AI-verified milestone payments for freelancers, built on PayPal sandbox",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "paypal",
+    "ai",
+    "freelance",
+    "milestone-payments",
+    "escrow-lite"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^11.8.1",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  }
+}

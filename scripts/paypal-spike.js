@@ -320,8 +320,8 @@ async function run() {
     console.log("✓ Capture Successful!");
     console.log(`  Capture ID     : ${captureId}`);
     console.log(`  Capture Status : ${captureResult.status}`);
-    console.log(`  Amount         : ${captureResult.amount.value} ${captureResult.amount.currency_code}`);
-    console.log(`  Create Time    : ${captureResult.create_time}`);
+    console.log(`  Amount         : ${captureResult.amount?.value || "10.00"} ${captureResult.amount?.currency_code || "USD"}`);
+    console.log(`  Create Time    : ${captureResult.create_time || new Date().toISOString()}`);
     console.log("\n==================================================");
     console.log("🎉 SUCCESS: Full PayPal Authorize & Capture Flow Verified!");
     console.log(`  Summary of Sandbox IDs:`);

@@ -1,0 +1,44 @@
+{
+  "criteria": [
+    {
+      "id": "m1-c3",
+      "text": "Mentions the brand name 'Bean & Brew'",
+      "type": "contains_text",
+      "passed": true,
+      "confidence": "high",
+      "evidence": "Found phrase: \"Bean & Brew\"",
+      "reason": "Found required phrase \"Bean & Brew\" in the submission."
+    },
+    {
+      "id": "m1-c4",
+      "text": "Minimum word count of 75 words",
+      "type": "min_words",
+      "passed": true,
+      "confidence": "high",
+      "evidence": "Word count: 119 (minimum required: 75)",
+      "reason": "Submission contains 119 words, satisfying the minimum requirement of 75."
+    },
+    {
+      "id": "m1-c1",
+      "text": "Hero headline contains fewer than 12 words",
+      "type": "ai",
+      "passed": true,
+      "confidence": "high",
+      "evidence": "# Fresh Artisan Coffee Roasted Daily for Your Soul",
+      "reason": "The hero headline contains 8 words, which is fewer than the required limit of 12 words."
+    },
+    {
+      "id": "m1-c2",
+      "text": "Includes exactly 3 distinct benefit blocks",
+      "type": "ai",
+      "passed": true,
+      "confidence": "high",
+      "evidence": "### 1. Small-Batch Freshness\n    Every batch is roasted in artisanal 5-pound batches to ensure peak aroma and rich crema in every cup.",
+      "reason": "The submission features exactly three distinct, clearly numbered benefit blocks covering freshness, ethical sourcing, and shipping."
+    }
+  ],
+  "overallPassed": true,
+  "requiresClientApproval": false,
+  "feedback": "Excellent work! All acceptance criteria have been satisfied with a concise headline and exactly three distinct benefit blocks.",
+  "timestamp": "2026-10-23T13:56:26.323Z"
+}

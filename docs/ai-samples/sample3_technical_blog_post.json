@@ -1,0 +1,67 @@
+{
+  "milestones": [
+    {
+      "id": "9ab26ac4-00b5-4469-bad8-d8a696854d99",
+      "idx": 1,
+      "title": "Outline and Architectural Sequence Diagram",
+      "description": "Comprehensive outline and sequence diagram detailing PayPal Orders v2 lifecycle with intent: AUTHORIZE, covering OAuth2 token exchange, order creation, authorization, and capture.",
+      "amount_usd": 15,
+      "criteria": [
+        {
+          "id": "m1-c1",
+          "text": "Includes a formatted sequence diagram (Mermaid or ASCII) demonstrating the flow between client, merchant server, and PayPal API",
+          "type": "ai"
+        },
+        {
+          "id": "m1-c2",
+          "text": "Mentions 'intent: AUTHORIZE'",
+          "type": "contains_text",
+          "value": "intent: AUTHORIZE"
+        },
+        {
+          "id": "m1-c3",
+          "text": "Detailed outline contains distinct sections for OAuth2, order creation, authorization, and capture",
+          "type": "ai"
+        },
+        {
+          "id": "m1-c4",
+          "text": "At least 250 words",
+          "type": "min_words",
+          "value": 250
+        }
+      ]
+    },
+    {
+      "id": "ac539ed0-97bc-4b28-97e0-42b9b11c29f5",
+      "idx": 2,
+      "title": "Complete Technical Guide and Code Implementation",
+      "description": "Final 1,200-word comprehensive technical article complete with Node.js code snippets, webhook verification, and idempotency handling.",
+      "amount_usd": 30,
+      "criteria": [
+        {
+          "id": "m2-c1",
+          "text": "At least 1200 words",
+          "type": "min_words",
+          "value": 1200
+        },
+        {
+          "id": "m2-c2",
+          "text": "Contains at least 3 Node.js code blocks demonstrating OAuth2 token generation, order authorization, and order capture",
+          "type": "ai"
+        },
+        {
+          "id": "m2-c3",
+          "text": "Mentions 'webhook signature'",
+          "type": "contains_text",
+          "value": "webhook signature"
+        },
+        {
+          "id": "m2-c4",
+          "text": "Mentions 'PayPal-Request-Id'",
+          "type": "contains_text",
+          "value": "PayPal-Request-Id"
+        }
+      ]
+    }
+  ]
+}

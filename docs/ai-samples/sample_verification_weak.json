@@ -1,0 +1,44 @@
+{
+  "criteria": [
+    {
+      "id": "m1-c3",
+      "text": "Mentions the brand name 'Bean & Brew'",
+      "type": "contains_text",
+      "passed": false,
+      "confidence": "high",
+      "evidence": null,
+      "reason": "Required phrase \"Bean & Brew\" was not found in the submission."
+    },
+    {
+      "id": "m1-c4",
+      "text": "Minimum word count of 75 words",
+      "type": "min_words",
+      "passed": false,
+      "confidence": "high",
+      "evidence": "Word count: 25 (minimum required: 75)",
+      "reason": "Submission only contains 25 words, which is below the minimum required 75."
+    },
+    {
+      "id": "m1-c1",
+      "text": "Hero headline contains fewer than 12 words",
+      "type": "ai",
+      "passed": true,
+      "confidence": "high",
+      "evidence": "Welcome to our website. We roast coffee beans every morning.",
+      "reason": "The introductory headline contains 10 words, which satisfies the requirement of having fewer than 12 words."
+    },
+    {
+      "id": "m1-c2",
+      "text": "Includes exactly 3 distinct benefit blocks",
+      "type": "ai",
+      "passed": false,
+      "confidence": "high",
+      "evidence": null,
+      "reason": "The submission only includes two benefit statements instead of the required three distinct benefit blocks."
+    }
+  ],
+  "overallPassed": false,
+  "requiresClientApproval": false,
+  "feedback": "Your hero headline meets the word count requirement, but you have only provided two benefits. Please add a third distinct benefit block to meet the acceptance criteria.",
+  "timestamp": "2026-10-23T13:55:54.162Z"
+}

@@ -1,0 +1,66 @@
+{
+  "milestones": [
+    {
+      "id": "a0e54850-a861-4a39-be2e-f2e1e363ce6f",
+      "idx": 1,
+      "title": "Hero Section and Benefit Blocks",
+      "description": "Draft the hero section copy including a headline under 12 words and three distinct benefit blocks for Bean & Brew.",
+      "amount_usd": 15,
+      "criteria": [
+        {
+          "id": "m1-c1",
+          "text": "Hero headline contains fewer than 12 words",
+          "type": "ai"
+        },
+        {
+          "id": "m1-c2",
+          "text": "Includes exactly 3 distinct benefit blocks",
+          "type": "ai"
+        },
+        {
+          "id": "m1-c3",
+          "text": "Mentions the brand name 'Bean & Brew'",
+          "type": "contains_text",
+          "value": "Bean & Brew"
+        },
+        {
+          "id": "m1-c4",
+          "text": "Minimum word count of 75 words",
+          "type": "min_words",
+          "value": 75
+        }
+      ]
+    },
+    {
+      "id": "a68f8f20-3e5e-4f64-a561-77daf53a6884",
+      "idx": 2,
+      "title": "FAQ Section and Call-to-Action",
+      "description": "Draft the FAQ section containing 4 questions and answers, followed by a final call-to-action mentioning free shipping.",
+      "amount_usd": 10,
+      "criteria": [
+        {
+          "id": "m2-c1",
+          "text": "Includes an FAQ section with exactly 4 questions and answers",
+          "type": "ai"
+        },
+        {
+          "id": "m2-c2",
+          "text": "Includes a closing call-to-action section with an action verb",
+          "type": "ai"
+        },
+        {
+          "id": "m2-c3",
+          "text": "Contains the exact phrase 'free shipping'",
+          "type": "contains_text",
+          "value": "free shipping"
+        },
+        {
+          "id": "m2-c4",
+          "text": "Minimum word count of 120 words",
+          "type": "min_words",
+          "value": 120
+        }
+      ]
+    }
+  ]
+}

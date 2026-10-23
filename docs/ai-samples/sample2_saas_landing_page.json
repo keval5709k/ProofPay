@@ -1,0 +1,66 @@
+{
+  "milestones": [
+    {
+      "id": "a0038258-917c-403f-ad40-a35d66790ddb",
+      "idx": 1,
+      "title": "Base Layout, Design Tokens, and Navigation",
+      "description": "Semantic HTML5 baseline featuring responsive navigation, custom typography, and CSS custom properties for dark mode tokens with zero external CSS frameworks.",
+      "amount_usd": 40,
+      "criteria": [
+        {
+          "id": "m1-c1",
+          "text": "Includes CSS custom properties defining colors for both light and dark modes",
+          "type": "ai"
+        },
+        {
+          "id": "m1-c2",
+          "text": "Contains the media query for system dark mode preference",
+          "type": "contains_text",
+          "value": "prefers-color-scheme"
+        },
+        {
+          "id": "m1-c3",
+          "text": "Header contains a semantic <nav> element with at least 3 navigation links",
+          "type": "ai"
+        },
+        {
+          "id": "m1-c4",
+          "text": "Deliverable code file contains at least 150 words of documentation or markup",
+          "type": "min_words",
+          "value": 150
+        }
+      ]
+    },
+    {
+      "id": "64ffc132-660d-4eef-9bd8-0f07d7878086",
+      "idx": 2,
+      "title": "Pricing Table with Billing Toggle and FAQ Accordion",
+      "description": "Interactive pricing tier section with monthly/annual switch and an accessible FAQ accordion section adhering to WCAG AA contrast standards.",
+      "amount_usd": 40,
+      "criteria": [
+        {
+          "id": "m2-c1",
+          "text": "Displays at least 3 distinct pricing tiers with feature lists and call-to-action buttons",
+          "type": "ai"
+        },
+        {
+          "id": "m2-c2",
+          "text": "Includes text indicating monthly billing",
+          "type": "contains_text",
+          "value": "Monthly"
+        },
+        {
+          "id": "m2-c3",
+          "text": "Includes text indicating annual billing",
+          "type": "contains_text",
+          "value": "Annual"
+        },
+        {
+          "id": "m2-c4",
+          "text": "FAQ section contains at least 3 expandable question-and-answer items",
+          "type": "ai"
+        }
+      ]
+    }
+  ]
+}

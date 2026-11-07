@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ProofPay Project Workspace</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <!-- Header -->
+  <header>
+    <div class="container header-content">
+      <a href="/" class="logo-area">
+        <div class="logo-badge">ProofPay</div>
+        <div>
+          <span class="logo-title">ProofPay</span>
+          <span class="logo-subtitle">AI-Verified Freelance Milestones on PayPal</span>
+        </div>
+      </a>
+      <div class="header-badges">
+        <a href="/" class="btn btn-outline btn-sm">← All Projects</a>
+        <span class="badge-sandbox">PayPal Sandbox</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="padding-top: 24px; padding-bottom: 40px;">
+    <!-- Notification Banner -->
+    <div id="project-alert" style="display: none;"></div>
+
+    <!-- Role Switcher -->
+    <section class="role-bar">
+      <div class="role-bar-left">
+        <span class="role-title">Perspective:</span>
+        <div class="role-toggle">
+          <button id="role-btn-client" class="role-btn active" data-role="client">
+            👤 Client (Buyer)
+          </button>
+          <button id="role-btn-freelancer" class="role-btn" data-role="freelancer">
+            💼 Freelancer (Seller)
+          </button>
+        </div>
+      </div>
+      <div class="role-desc">
+        Toggle roles to test funding & approving (Client) or submitting deliverables (Freelancer).
+      </div>
+    </section>
+
+    <!-- Project Header Card -->
+    <section class="project-header">
+      <div class="project-header-top">
+        <div>
+          <h1 id="proj-title" class="project-title">Loading project...</h1>
+          <div class="project-meta">
+            <span>Budget: <strong id="proj-budget" style="color: var(--text-primary);">$0.00 USD</strong></span>
+            <span>•</span>
+            <span id="proj-auto-release-badge" class="badge"></span>
+            <span>•</span>
+            <span id="proj-created-at"></span>
+          </div>
+        </div>
+
+        <!-- Project Level Actions (for Draft State) -->
+        <div id="project-draft-actions" style="display: none; gap: 10px; align-items: center; flex-wrap: wrap;">
+          <button id="btn-regenerate-milestones" class="btn btn-outline btn-sm">
+            🤖 Regenerate Milestones with AI
+          </button>
+          <button id="btn-confirm-project" class="btn btn-primary btn-sm">
+            ✓ Confirm Project & Lock SOW
+          </button>
+        </div>
+      </div>
+
+      <!-- SOW Collapsible Box -->
+      <details style="margin-top: 12px; cursor: pointer;">
+        <summary style="font-size: 0.85rem; font-weight: 600; color: var(--info);">
+          View Statement of Work (SOW)
+        </summary>
+        <div id="proj-sow" class="sow-box"></div>
+      </details>
+    </section>
+
+    <!-- Project Grid: Left Milestones + Right Ledger -->
+    <div class="project-grid">
+      <!-- Milestones Column -->
+      <div>
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+          <h2 style="font-size: 1.25rem; font-weight: 700;">Project Milestones</h2>
+          <span id="milestones-count-badge" class="badge badge-draft">0 Milestones</span>
+        </div>
+
+        <div id="milestones-loading" style="text-align: center; padding: 40px; color: var(--text-muted); background: var(--bg-card); border-radius: var(--radius); border: 1px solid var(--border-color);">
+          <span class="spinner" style="margin-right: 8px;"></span> Loading milestones...
+        </div>
+
+        <!-- Milestone Cards List -->
+        <div id="milestones-container" class="milestones-list"></div>
+      </div>
+
+      <!-- Right Column: Append-Only Event Ledger -->
+      <aside class="ledger-panel">
+        <div class="ledger-header">
+          <div class="ledger-title">
+            <span>📜 Audit Ledger</span>
+          </div>
+          <span style="font-size: 0.75rem; color: var(--text-muted);">Real PayPal Event Trail</span>
+        </div>
+
+        <div id="ledger-loading" style="text-align: center; padding: 20px; color: var(--text-muted);">
+          <span class="spinner" style="margin-right: 6px;"></span> Loading ledger...
+        </div>
+
+        <ul id="ledger-list" class="ledger-list"></ul>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container">
+      <p>
+        ProofPay — Escrow-Lite on PayPal Sandbox Rails. Authorizations valid for 29 days with 3-day honor period.
+      </p>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

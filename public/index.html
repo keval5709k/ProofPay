@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ProofPay — AI-Verified Milestone Payments on PayPal</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <!-- Header -->
+  <header>
+    <div class="container header-content">
+      <a href="/" class="logo-area">
+        <div class="logo-badge">ProofPay</div>
+        <div>
+          <span class="logo-title">ProofPay</span>
+          <span class="logo-subtitle">AI-Verified Freelance Milestones on PayPal</span>
+        </div>
+      </a>
+      <div class="header-badges">
+        <span class="badge-sandbox">PayPal Sandbox Only</span>
+        <span class="badge-ai">AI-Gated Rails</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="container">
+    <!-- Hero -->
+    <section class="hero">
+      <h1>Payment Peace of Mind for Freelancers & Clients</h1>
+      <p>
+        AI turns contracts into objective, testable milestones. Milestone funds are authorized on PayPal upfront, verified with verbatim evidence upon delivery, and captured automatically upon passing.
+      </p>
+
+      <!-- 4 Step Pipeline -->
+      <div class="feature-steps">
+        <div class="step-card">
+          <div class="step-number">Step 1</div>
+          <div class="step-title">AI Milestone Breakdown</div>
+          <div class="step-desc">AI splits Statement of Work into 2–4 testable milestones with observable acceptance criteria.</div>
+        </div>
+        <div class="step-card">
+          <div class="step-number">Step 2</div>
+          <div class="step-title">PayPal Authorization</div>
+          <div class="step-desc">Client authorizes funds on PayPal. Money is held securely—not paid out until work is verified.</div>
+        </div>
+        <div class="step-card">
+          <div class="step-number">Step 3</div>
+          <div class="step-title">Verbatim Evidence AI</div>
+          <div class="step-desc">Freelancer submits deliverables. AI quotes verbatim evidence to verify each criterion server-side.</div>
+        </div>
+        <div class="step-card">
+          <div class="step-number">Step 4</div>
+          <div class="step-title">Auto-Capture Payment</div>
+          <div class="step-desc">When all criteria pass, PayPal captures payment immediately to the freelancer. Disagreements route to human review.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Demo Project Card -->
+    <div class="card demo-seed-card">
+      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;">
+        <div>
+          <h2 style="font-size: 1.15rem; font-weight: 700; color: #38bdf8; margin-bottom: 4px;">
+            ☕ Try the Interactive Demo (Bean & Brew Coffee Roaster)
+          </h2>
+          <p style="font-size: 0.85rem; color: var(--text-secondary); max-width: 650px;">
+            Experience the complete flow with pre-configured Statement of Work ($25.00 budget, 2 milestones). Test funding with PayPal sandbox, submitting weak work to see AI failure feedback, and passing good work to trigger auto-capture.
+          </p>
+        </div>
+        <div>
+          <button id="btn-load-demo" class="btn btn-primary">
+            Load Demo Project ➔
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notifications Area -->
+    <div id="index-notification" style="display: none;"></div>
+
+    <!-- Grid: Create Project Form & Existing Projects List -->
+    <div class="grid-2col">
+      <!-- Create New Project Card -->
+      <section class="card">
+        <h2 class="card-title">Create New Project</h2>
+        <form id="form-create-project">
+          <div class="form-group">
+            <label for="project-title">Project Title</label>
+            <input
+              type="text"
+              id="project-title"
+              name="title"
+              placeholder="e.g. Landing Page Copy for Bean & Brew"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="project-sow">Statement of Work (SOW)</label>
+            <textarea
+              id="project-sow"
+              name="sow_text"
+              placeholder="Describe the deliverables in detail. For example:&#10;Write homepage copy for a coffee roaster. Milestone 1: hero section and 3 benefit blocks. Milestone 2: FAQ section and call-to-action. Must mention free shipping."
+              required
+            ></textarea>
+            <div class="help-text">AI will use this contract to generate milestones and testable criteria.</div>
+          </div>
+
+          <div class="form-group">
+            <label for="project-budget">Total Budget ($ USD)</label>
+            <input
+              type="number"
+              id="project-budget"
+              name="budget_usd"
+              min="1"
+              max="150"
+              step="0.01"
+              value="25.00"
+              required
+            >
+            <div class="help-text">Sandbox cap: $1.00 – $150.00 USD. Amounts are normalized across milestones.</div>
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input
+                type="checkbox"
+                id="project-auto-release"
+                name="auto_release"
+                checked
+              >
+              <span><strong>Auto-release funds upon AI verification pass</strong> (funds capture immediately without waiting for manual client approval)</span>
+            </label>
+          </div>
+
+          <button type="submit" id="btn-create-submit" class="btn btn-primary btn-block">
+            Create Project & Generate Milestones
+          </button>
+        </form>
+      </section>
+
+      <!-- Projects List Card -->
+      <section class="card">
+        <h2 class="card-title">
+          <span>Active Projects</span>
+          <span id="projects-count" style="font-size: 0.85rem; color: var(--text-secondary); font-weight: normal;"></span>
+        </h2>
+        
+        <div id="projects-loading" style="text-align: center; padding: 24px; color: var(--text-muted);">
+          <span class="spinner" style="margin-right: 8px;"></span> Loading projects...
+        </div>
+
+        <div id="projects-empty" style="display: none; text-align: center; padding: 36px 12px; color: var(--text-muted);">
+          <div style="font-size: 2rem; margin-bottom: 8px;">📋</div>
+          <p>No projects created yet.</p>
+          <p style="font-size: 0.85rem; margin-top: 4px;">Click "Load Demo Project" above or create a new one to get started.</p>
+        </div>
+
+        <div id="projects-list" style="display: flex; flex-direction: column; gap: 12px;"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container">
+      <p>
+        <strong>ProofPay</strong> — Built for the <em>PayPal & AI Hackathon</em>. Open source under the <a href="/LICENSE" target="_blank">MIT License</a>.
+      </p>
+      <p style="font-size: 0.75rem; margin-top: 6px; color: var(--text-muted);">
+        Notice: Built strictly for PayPal Sandbox (`api-m.sandbox.paypal.com`). Authorizations are valid for 29 days with a 3-day honor period.
+      </p>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

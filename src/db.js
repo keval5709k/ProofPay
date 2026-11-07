@@ -110,3 +110,4 @@ export function resetDb() {
   database.exec(SCHEMA);
   return database;
 }
+

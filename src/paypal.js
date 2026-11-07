@@ -227,3 +227,4 @@ export async function voidAuthorization(authorizationId, options = {}) {
     return { status: res.status, body: text };
   }
 }
+

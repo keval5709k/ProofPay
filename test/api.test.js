@@ -214,4 +214,28 @@ describe("API Routes Integration Tests (Section 10)", () => {
     assert.ok(data.project);
     assert.equal(data.project.milestones.length, 2);
   });
+
+  test("GET static UI assets serves index.html, project.html, styles.css, app.js", async () => {
+    const indexRes = await callApi("GET", "/index.html");
+    assert.equal(indexRes.status, 200);
+    const indexText = await indexRes.text();
+    assert.match(indexText, /<title>ProofPay/);
+    assert.match(indexText, /Load Demo Project/);
+
+    const projectRes = await callApi("GET", "/project.html");
+    assert.equal(projectRes.status, 200);
+    const projectText = await projectRes.text();
+    assert.match(projectText, /Perspective:/);
+    assert.match(projectText, /role-btn-client/);
+
+    const cssRes = await callApi("GET", "/styles.css");
+    assert.equal(cssRes.status, 200);
+    const cssText = await cssRes.text();
+    assert.match(cssText, /--bg-primary/);
+
+    const jsRes = await callApi("GET", "/app.js");
+    assert.equal(jsRes.status, 200);
+    const jsText = await jsRes.text();
+    assert.match(jsText, /initProjectPage/);
+  });
 });

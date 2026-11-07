@@ -88,3 +88,4 @@ export function seedDemoProject(force = false) {
 
   return project;
 }
+

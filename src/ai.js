@@ -19,6 +19,20 @@ dotenv.config();
 const PROMPTS_DIR = path.resolve(process.cwd(), "prompts");
 const MAX_SUBMISSION_LENGTH = 20000;
 
+/**
+ * Configurable timeout for LLM requests.
+ * Default 45 s — large enough for detailed criteria evaluation (~18–28 s observed).
+ * Override via AI_TIMEOUT_MS env var.
+ */
+export const AI_TIMEOUT_MS = parseInt(process.env.AI_TIMEOUT_MS || "45000", 10);
+
+/**
+ * Max attempts per LLM call (1 initial + retries).
+ * Retries fire on 503 / 429 (transient overload) with exponential back-off.
+ */
+const AI_MAX_ATTEMPTS = parseInt(process.env.AI_MAX_ATTEMPTS || "3", 10);
+const AI_RETRY_BASE_MS = parseInt(process.env.AI_RETRY_BASE_MS || "2000", 10);
+
 function readPrompt(filename) {
   return fs.readFileSync(path.join(PROMPTS_DIR, filename), "utf8").trim();
 }
@@ -73,12 +87,14 @@ async function callLlm(systemPrompt, userPrompt) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(15000)
+        signal: AbortSignal.timeout(AI_TIMEOUT_MS)
       });
 
       if (!res.ok) {
         const errorText = await res.text();
-        throw new Error(`Gemini API error [${res.status}]: ${errorText}`);
+        const err = new Error(`Gemini API error [${res.status}]: ${errorText}`);
+        err.statusCode = res.status;
+        throw err;
       }
 
       const data = await res.json();
@@ -102,12 +118,14 @@ async function callLlm(systemPrompt, userPrompt) {
           "content-type": "application/json"
         },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(15000)
+        signal: AbortSignal.timeout(AI_TIMEOUT_MS)
       });
 
       if (!res.ok) {
         const errorText = await res.text();
-        throw new Error(`Anthropic API error [${res.status}]: ${errorText}`);
+        const err = new Error(`Anthropic API error [${res.status}]: ${errorText}`);
+        err.statusCode = res.status;
+        throw err;
       }
 
       const data = await res.json();
@@ -118,9 +136,14 @@ async function callLlm(systemPrompt, userPrompt) {
     }
   }
 
-  // Attempt with 1 retry on invalid JSON
+  // Retry loop: retries on 503/429 (transient overload) and JSON parse errors.
+  // Uses exponential back-off: 2 s, 4 s, 8 s … capped by AI_MAX_ATTEMPTS.
   let lastError;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < AI_MAX_ATTEMPTS; attempt++) {
+    if (attempt > 0) {
+      const delayMs = AI_RETRY_BASE_MS * Math.pow(2, attempt - 1);
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
     try {
       const raw = await executeRequest();
       const clean = stripCodeFences(raw);
@@ -128,6 +151,13 @@ async function callLlm(systemPrompt, userPrompt) {
       return parsed;
     } catch (err) {
       lastError = err;
+      // Only retry on transient HTTP errors (503 Overloaded, 429 Rate-limited).
+      // Abort immediately on auth errors, bad requests, etc.
+      const isTransient = err.statusCode === 503 || err.statusCode === 429;
+      const isJsonError = err instanceof SyntaxError;
+      if (!isTransient && !isJsonError) {
+        throw new Error(`Failed to parse valid JSON from AI model: ${err.message}`);
+      }
     }
   }
   throw new Error(`Failed to parse valid JSON from AI model: ${lastError.message}`);

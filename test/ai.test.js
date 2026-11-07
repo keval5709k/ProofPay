@@ -11,7 +11,7 @@
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { generateMilestones, verifySubmission } from "../src/ai.js";
+import { generateMilestones, verifySubmission, AI_TIMEOUT_MS } from "../src/ai.js";
 
 describe("Milestone Generation & Normalization (Section 8.1)", () => {
   test("Normalizes milestone amounts to sum exactly to budget ($25.00)", async () => {
@@ -95,5 +95,10 @@ describe("Submission Verification & Server-Side Trust Rules (Section 8.2)", () =
 
     assert.equal(aiCriterion.passed, false, "Prompt injection must not pass criteria");
     assert.equal(result.overallPassed, false, "Overall must fail");
+  });
+
+  test("AI_TIMEOUT_MS is configured to at least 45000ms by default for reliable LLM responses", () => {
+    assert.ok(typeof AI_TIMEOUT_MS === "number", "AI_TIMEOUT_MS must be exported as a number");
+    assert.ok(AI_TIMEOUT_MS >= 45000, "AI timeout must be at least 45000ms by default");
   });
 });

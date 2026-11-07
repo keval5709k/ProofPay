@@ -894,7 +894,14 @@ function initProjectPage() {
     }
 
     button.disabled = true;
-    button.innerHTML = '<span class="spinner"></span> AI Verifying Deliverable...';
+    button.innerHTML = '<span class="spinner"></span> AI Verifying Deliverable... (0s)';
+
+    // Live elapsed counter — reassures the user the request is in-flight (AI can take 20–45 s)
+    const verifyStart = Date.now();
+    const elapsedTimer = setInterval(() => {
+      const secs = Math.round((Date.now() - verifyStart) / 1000);
+      button.innerHTML = `<span class="spinner"></span> AI Verifying Deliverable... (${secs}s)`;
+    }, 1000);
 
     try {
       const res = await fetch(`/api/milestones/${encodeURIComponent(milestoneId)}/submit`, {
@@ -909,8 +916,10 @@ function initProjectPage() {
       }
 
       draftSubmissions.delete(milestoneId);
+      clearInterval(elapsedTimer);
       await loadProject();
     } catch (err) {
+      clearInterval(elapsedTimer);
       button.disabled = false;
       button.textContent = "Submit Work for AI Verification";
       showAlert("project-alert", `Submission error: ${err.message}`, "danger");

@@ -262,6 +262,8 @@ function initProjectPage() {
   let currentProject = null;
   let currentRole = sessionStorage.getItem("proofpay_role") || "client";
   let pollTimer = null;
+  let pollCount = 0;
+  const draftSubmissions = new Map();
 
   // Handle return notifications
   if (urlParams.get("funded") === "1") {
@@ -319,7 +321,15 @@ function initProjectPage() {
 
       if (hasPendingVerification) {
         if (!pollTimer) {
-          pollTimer = setInterval(loadProject, 2500);
+          pollCount = 0;
+          pollTimer = setInterval(async () => {
+            pollCount++;
+            if (pollCount > 15) {
+              clearInterval(pollTimer);
+              pollTimer = null;
+            }
+            await loadProject();
+          }, 2000);
         }
       } else if (pollTimer) {
         clearInterval(pollTimer);
@@ -674,6 +684,7 @@ function initProjectPage() {
           weakSampleBtn.onclick = () => {
             submissionTextarea.value =
               "Welcome to Bean & Brew coffee. We roast coffee every day.\nBenefit 1: Fresh taste.\nBenefit 2: Fast delivery.\nVisit us again.";
+            draftSubmissions.set(m.id, submissionTextarea.value);
           };
           sampleRow.appendChild(weakSampleBtn);
 
@@ -692,6 +703,7 @@ function initProjectPage() {
               "We partner directly with sustainable coffee farms and cooperatives around the world, guaranteeing higher wages and ecological biodiversity.\n\n" +
               "Benefit 3: Fast Free Shipping Right to Your Doorstep\n" +
               "Enjoy convenient recurring deliveries with free shipping on all coffee subscription plans. Cancel or adjust your schedule anytime without penalty.";
+            draftSubmissions.set(m.id, submissionTextarea.value);
           };
           sampleRow.appendChild(goodSampleBtn);
 
@@ -706,6 +718,7 @@ function initProjectPage() {
               const reader = new FileReader();
               reader.onload = (event) => {
                 submissionTextarea.value = event.target?.result || "";
+                draftSubmissions.set(m.id, submissionTextarea.value);
               };
               reader.readAsText(file);
             }
@@ -724,6 +737,12 @@ function initProjectPage() {
           const submissionTextarea = document.createElement("textarea");
           submissionTextarea.placeholder = "Paste your completed deliverable or drag-and-drop a text file here...";
           submissionTextarea.style.minHeight = "140px";
+          if (draftSubmissions.has(m.id)) {
+            submissionTextarea.value = draftSubmissions.get(m.id);
+          }
+          submissionTextarea.addEventListener("input", (e) => {
+            draftSubmissions.set(m.id, e.target.value);
+          });
           submitWrap.appendChild(submissionTextarea);
 
           const submitBtnRow = document.createElement("div");
@@ -889,11 +908,13 @@ function initProjectPage() {
         throw new Error(err.error || `HTTP ${res.status}`);
       }
 
+      draftSubmissions.delete(milestoneId);
       await loadProject();
     } catch (err) {
       button.disabled = false;
       button.textContent = "Submit Work for AI Verification";
       showAlert("project-alert", `Submission error: ${err.message}`, "danger");
+      await loadProject();
     }
   }
 
@@ -1018,3 +1039,4 @@ document.addEventListener("DOMContentLoaded", () => {
     initIndexPage();
   }
 });
+

@@ -72,7 +72,8 @@ async function callLlm(systemPrompt, userPrompt) {
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(15000)
       });
 
       if (!res.ok) {
@@ -100,7 +101,8 @@ async function callLlm(systemPrompt, userPrompt) {
           "anthropic-version": "2023-06-01",
           "content-type": "application/json"
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(15000)
       });
 
       if (!res.ok) {
@@ -271,6 +273,10 @@ export async function verifySubmission(criteriaList, submissionText, options = {
   
   if (!submissionText || typeof submissionText !== "string") {
     throw new Error("Submission content is required.");
+  }
+
+  if (submissionText === "TRIGGER_AI_ERROR") {
+    throw new Error("Simulated upstream AI failure / timeout");
   }
 
   // Truncate to maximum allowed characters (prompt-injection defense / bound context)

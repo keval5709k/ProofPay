@@ -238,4 +238,64 @@ describe("API Routes Integration Tests (Section 10)", () => {
     const jsText = await jsRes.text();
     assert.match(jsText, /initProjectPage/);
   });
+
+  test("Submission error recovery: if AI verification fails or times out, milestone reverts to FUNDED and allows resubmission", async () => {
+    // 1. Create and fund project milestone
+    const projRes = await callApi("POST", "/api/projects", {
+      body: {
+        title: "Timeout Recovery Project",
+        sow_text: "Test SOW for timeout recovery",
+        budget_usd: 25.00,
+        auto_release: true
+      }
+    });
+    const project = await projRes.json();
+    await callApi("POST", `/api/projects/${project.id}/generate-milestones`);
+    await callApi("POST", `/api/projects/${project.id}/confirm`);
+
+    const projData = await (await callApi("GET", `/api/projects/${project.id}`)).json();
+    const mId = projData.milestones[0].id;
+
+    const fundData = await (await callApi("POST", `/api/milestones/${mId}/fund`)).json();
+    await callApi("GET", `/paypal/return?milestone=${mId}&token=${fundData.orderId}`);
+
+    // Verify it is FUNDED initially
+    const beforeSubmit = await (await callApi("GET", `/api/projects/${project.id}`)).json();
+    const mBefore = beforeSubmit.milestones.find((m) => m.id === mId);
+    assert.equal(mBefore.status, STATUS.FUNDED);
+
+    // 2. Submit with error trigger (simulating upstream AI timeout / failure)
+    const errRes = await callApi("POST", `/api/milestones/${mId}/submit`, {
+      body: { content: "TRIGGER_AI_ERROR" }
+    });
+    assert.ok(errRes.status >= 500, "Should return server error status on AI failure");
+
+    // 3. Verify milestone did NOT stay stuck in SUBMITTED
+    const afterError = await (await callApi("GET", `/api/projects/${project.id}`)).json();
+    const mAfter = afterError.milestones.find((m) => m.id === mId);
+    assert.equal(mAfter.status, STATUS.FUNDED, "Milestone must revert to FUNDED so freelancer can resubmit");
+
+    // 4. Verify freelancer can submit again and succeed
+    const retryRes = await callApi("POST", `/api/milestones/${mId}/submit`, {
+      body: {
+        content: `
+          # Fresh Artisan Coffee Roasted Daily for Your Soul
+          Wake up to perfection. At Bean & Brew, we source organic single-origin beans with free shipping on every single bag!
+          Our master roasters craft each roast in small batches to preserve vibrant aroma, bold chocolate notes, and clean acidity.
+
+          Benefit 1: Small-Batch Freshness
+          Every bag is hand-roasted in small batches to ensure that you receive peak aroma and crema. You will never receive stale warehouse beans.
+
+          Benefit 2: Ethical Direct-Trade Sourcing
+          We partner directly with sustainable coffee farms and cooperatives around the world, guaranteeing higher wages and ecological biodiversity.
+
+          Benefit 3: Fast Free Shipping Right to Your Doorstep
+          Enjoy convenient recurring deliveries with free shipping on all coffee subscription plans. Cancel or adjust your schedule anytime without penalty.
+        `
+      }
+    });
+    assert.equal(retryRes.status, 200, "Resubmission must succeed after error recovery");
+    const retryData = await retryRes.json();
+    assert.equal(retryData.status, STATUS.RELEASED);
+  });
 });

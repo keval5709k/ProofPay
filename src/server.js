@@ -397,8 +397,11 @@ export function createApp(options = {}) {
    * POST /api/milestones/:id/submit — Submit work & trigger AI verification
    */
   app.post("/api/milestones/:id/submit", async (req, res) => {
+    let priorStatus = null;
+    let priorAttempts = 0;
+    let milestone = null;
     try {
-      const milestone = getMilestone(req.params.id);
+      milestone = getMilestone(req.params.id);
       if (!milestone) {
         return res.status(404).json({ error: "Milestone not found." });
       }
@@ -408,6 +411,9 @@ export function createApp(options = {}) {
           error: `Milestone can only accept submissions when FUNDED or REVISION_REQUESTED (current: ${milestone.status}).`
         });
       }
+
+      priorStatus = milestone.status;
+      priorAttempts = milestone.attempts;
 
       const { content } = req.body;
       if (!content || typeof content !== "string" || !content.trim()) {
@@ -519,6 +525,26 @@ export function createApp(options = {}) {
         capture: captureData
       });
     } catch (err) {
+      if (milestone && priorStatus) {
+        try {
+          const db = getDb();
+          db.prepare(`
+            UPDATE milestones
+            SET status = ?, attempts = ?
+            WHERE id = ? AND status = ?
+          `).run(priorStatus, priorAttempts, milestone.id, STATUS.SUBMITTED);
+
+          logEvent({
+            project_id: milestone.project_id,
+            milestone_id: milestone.id,
+            type: "SUBMISSION_FAILED_REVERTED",
+            payload: { error: err.message, revertedTo: priorStatus }
+          });
+        } catch {
+          // ignore secondary rollback errors
+        }
+      }
+
       if (err instanceof StateConflictError || err.status === 409) {
         return res.status(409).json({ error: err.message });
       }

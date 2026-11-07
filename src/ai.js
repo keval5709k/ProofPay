@@ -94,6 +94,11 @@ async function callLlm(systemPrompt, userPrompt) {
         const errorText = await res.text();
         const err = new Error(`Gemini API error [${res.status}]: ${errorText}`);
         err.statusCode = res.status;
+        // Parse the body to detect quota exhaustion vs transient rate-limit.
+        try {
+          const body = JSON.parse(errorText);
+          err.apiStatus = body?.error?.status; // e.g. "RESOURCE_EXHAUSTED"
+        } catch (_) { /* ignore */ }
         throw err;
       }
 
@@ -136,7 +141,8 @@ async function callLlm(systemPrompt, userPrompt) {
     }
   }
 
-  // Retry loop: retries on 503/429 (transient overload) and JSON parse errors.
+  // Retry loop: retries on transient 503 (overloaded) and per-minute 429 (rate-limited).
+  // Does NOT retry on quota exhaustion (429 RESOURCE_EXHAUSTED) — those need hours to clear.
   // Uses exponential back-off: 2 s, 4 s, 8 s … capped by AI_MAX_ATTEMPTS.
   let lastError;
   for (let attempt = 0; attempt < AI_MAX_ATTEMPTS; attempt++) {
@@ -151,8 +157,18 @@ async function callLlm(systemPrompt, userPrompt) {
       return parsed;
     } catch (err) {
       lastError = err;
-      // Only retry on transient HTTP errors (503 Overloaded, 429 Rate-limited).
-      // Abort immediately on auth errors, bad requests, etc.
+
+      // Quota exhaustion: hard fail immediately with an actionable message.
+      if (err.statusCode === 429 && err.apiStatus === "RESOURCE_EXHAUSTED") {
+        throw new Error(
+          "AI quota exhausted for today (free tier limit reached). " +
+          "To continue: set AI_MOCK=1 in .env for local testing, " +
+          "or switch AI_MODEL to a model with remaining quota, " +
+          "or upgrade to a paid Gemini API plan."
+        );
+      }
+
+      // Only retry on transient HTTP errors (503 Overloaded, 429 rate-limit per-minute).
       const isTransient = err.statusCode === 503 || err.statusCode === 429;
       const isJsonError = err instanceof SyntaxError;
       if (!isTransient && !isJsonError) {

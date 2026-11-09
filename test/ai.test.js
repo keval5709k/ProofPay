@@ -11,7 +11,7 @@
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { generateMilestones, verifySubmission, AI_TIMEOUT_MS } from "../src/ai.js";
+import { generateMilestones, verifySubmission, AI_TIMEOUT_MS, buildSignal } from "../src/ai.js";
 
 describe("Milestone Generation & Normalization (Section 8.1)", () => {
   test("Normalizes milestone amounts to sum exactly to budget ($25.00)", async () => {
@@ -97,8 +97,20 @@ describe("Submission Verification & Server-Side Trust Rules (Section 8.2)", () =
     assert.equal(result.overallPassed, false, "Overall must fail");
   });
 
-  test("AI_TIMEOUT_MS is configured to at least 45000ms by default for reliable LLM responses", () => {
+  test("AI_TIMEOUT_MS defaults to 0 (no timeout — wait indefinitely for model response)", () => {
     assert.ok(typeof AI_TIMEOUT_MS === "number", "AI_TIMEOUT_MS must be exported as a number");
-    assert.ok(AI_TIMEOUT_MS >= 45000, "AI timeout must be at least 45000ms by default");
+    assert.equal(AI_TIMEOUT_MS, 0, "AI timeout default must be 0 (no timeout)");
+  });
+
+  test("AI_TIMEOUT_MS=0 means no timeout (wait indefinitely for model response)", () => {
+    // When AI_TIMEOUT_MS is 0, buildSignal() should return undefined (no AbortSignal).
+    assert.ok(typeof buildSignal === "function", "buildSignal must be exported");
+    const signal = buildSignal(0);
+    assert.equal(signal, undefined, "buildSignal(0) must return undefined (no timeout)");
+  });
+
+  test("buildSignal returns an AbortSignal when given a positive timeout", () => {
+    const signal = buildSignal(60000);
+    assert.ok(signal instanceof AbortSignal, "buildSignal(60000) must return an AbortSignal");
   });
 });

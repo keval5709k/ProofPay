@@ -21,10 +21,20 @@ const MAX_SUBMISSION_LENGTH = 20000;
 
 /**
  * Configurable timeout for LLM requests.
- * Default 45 s — large enough for detailed criteria evaluation (~18–28 s observed).
+ * Default 0 = no timeout (wait indefinitely for model response).
+ * Set to a positive value (ms) to enforce a hard deadline.
  * Override via AI_TIMEOUT_MS env var.
  */
-export const AI_TIMEOUT_MS = parseInt(process.env.AI_TIMEOUT_MS || "45000", 10);
+export const AI_TIMEOUT_MS = parseInt(process.env.AI_TIMEOUT_MS || "0", 10);
+
+/**
+ * Build an AbortSignal for fetch requests.
+ * Returns undefined when timeoutMs is 0 (no timeout — wait indefinitely).
+ */
+export function buildSignal(timeoutMs) {
+  if (!timeoutMs || timeoutMs <= 0) return undefined;
+  return AbortSignal.timeout(timeoutMs);
+}
 
 /**
  * Max attempts per LLM call (1 initial + retries).
@@ -87,7 +97,7 @@ async function callLlm(systemPrompt, userPrompt) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(AI_TIMEOUT_MS)
+        signal: buildSignal(AI_TIMEOUT_MS)
       });
 
       if (!res.ok) {
@@ -123,7 +133,7 @@ async function callLlm(systemPrompt, userPrompt) {
           "content-type": "application/json"
         },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(AI_TIMEOUT_MS)
+        signal: buildSignal(AI_TIMEOUT_MS)
       });
 
       if (!res.ok) {

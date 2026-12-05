@@ -97,8 +97,43 @@ describe("Submission Verification & Server-Side Trust Rules (Section 8.2)", () =
     assert.equal(result.overallPassed, false, "Overall must fail");
   });
 
-  test("AI_TIMEOUT_MS is configured to at least 45000ms by default for reliable LLM responses", () => {
+  test("AI verification has a bounded default request timeout", () => {
     assert.ok(typeof AI_TIMEOUT_MS === "number", "AI_TIMEOUT_MS must be exported as a number");
-    assert.ok(AI_TIMEOUT_MS >= 45000, "AI timeout must be at least 45000ms by default");
+    assert.ok(AI_TIMEOUT_MS >= 15000, "AI timeout must allow a realistic provider response");
+    assert.ok(AI_TIMEOUT_MS <= 30000, "AI timeout must not leave the submission UI pending for too long");
+  });
+
+  test("reports an actionable provider-unavailable error after transient retries", async () => {
+    const originalFetch = global.fetch;
+    const originalProvider = process.env.AI_PROVIDER;
+    const originalKey = process.env.AI_API_KEY;
+    const originalAttempts = process.env.AI_MAX_ATTEMPTS;
+    const originalMock = process.env.AI_MOCK;
+
+    process.env.AI_PROVIDER = "gemini";
+    process.env.AI_API_KEY = "test-key";
+    process.env.AI_MAX_ATTEMPTS = "1";
+    process.env.AI_MOCK = "0";
+    global.fetch = async () => new Response(JSON.stringify({ error: { message: "busy" } }), {
+      status: 503,
+      headers: { "Content-Type": "application/json" }
+    });
+
+    try {
+      await assert.rejects(
+        verifySubmission([{ id: "ai-1", text: "Check the work", type: "ai" }], "A valid submission."),
+        (err) => err.statusCode === 503 && /temporarily busy/.test(err.message)
+      );
+    } finally {
+      global.fetch = originalFetch;
+      if (originalProvider === undefined) delete process.env.AI_PROVIDER;
+      else process.env.AI_PROVIDER = originalProvider;
+      if (originalKey === undefined) delete process.env.AI_API_KEY;
+      else process.env.AI_API_KEY = originalKey;
+      if (originalAttempts === undefined) delete process.env.AI_MAX_ATTEMPTS;
+      else process.env.AI_MAX_ATTEMPTS = originalAttempts;
+      if (originalMock === undefined) delete process.env.AI_MOCK;
+      else process.env.AI_MOCK = originalMock;
+    }
   });
 });

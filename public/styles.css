@@ -749,6 +749,11 @@ textarea {
   border-top: 1px solid var(--border-color);
 }
 
+.funding-return-notice {
+  width: 100%;
+  margin: 0 0 4px;
+}
+
 /* Ledger Panel */
 .ledger-panel {
   background-color: var(--bg-secondary);

@@ -24,6 +24,7 @@ import {
   addMilestone,
   getProjectWithMilestones,
   transitionMilestone,
+  recoverInterruptedSubmissions,
   logEvent,
   StateConflictError
 } from "./state.js";
@@ -38,6 +39,48 @@ const MAX_MILESTONE_USD = parseFloat(process.env.MAX_MILESTONE_USD || "50");
 
 export function createApp(options = {}) {
   const app = express();
+
+  // Webhooks must be registered before the JSON parser so verification receives
+  // the exact event fields PayPal signed. Webhooks only audit external state;
+  // they never move money or transition milestones.
+  app.post("/webhooks/paypal", express.json({ limit: "2mb" }), async (req, res) => {
+    try {
+      const verification = await paypal.verifyWebhookSignature({
+        headers: req.headers,
+        event: req.body,
+        options
+      });
+
+      if (verification.verification_status !== "SUCCESS") {
+        return res.status(400).json({ error: "Webhook signature verification failed." });
+      }
+
+      const resource = req.body?.resource || {};
+      const customId = resource.custom_id || resource.purchase_units?.[0]?.custom_id;
+      const db = getDb();
+      const milestone = customId
+        ? db.prepare("SELECT * FROM milestones WHERE id = ?").get(customId)
+        : null;
+
+      logEvent({
+        project_id: milestone?.project_id || "paypal-webhooks",
+        milestone_id: milestone?.id || null,
+        type: "WEBHOOK",
+        payload: {
+          eventType: req.body?.event_type || "UNKNOWN",
+          eventId: req.body?.id || null,
+          resourceId: resource.id || null,
+          verificationStatus: verification.verification_status,
+          matchedMilestone: Boolean(milestone)
+        }
+      });
+
+      return res.status(200).json({ received: true });
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+  });
+
   app.use(express.json({ limit: "2mb" }));
   app.use(express.urlencoded({ extended: true }));
 
@@ -270,6 +313,11 @@ export function createApp(options = {}) {
       if (err instanceof StateConflictError || err.status === 409) {
         return res.status(409).json({ error: err.message });
       }
+      // Surface transient AI-provider failures accurately. The rollback above
+      // has already restored the milestone to a submit-ready state.
+      if (err.statusCode === 503) {
+        return res.status(503).json({ error: err.message });
+      }
       return res.status(500).json({ error: err.message });
     }
   });
@@ -387,7 +435,7 @@ export function createApp(options = {}) {
           type: "APPROVAL_CANCELLED",
           payload: { milestoneId }
         });
-        return res.redirect(`/project.html?id=${milestone.project_id}&cancelled=1`);
+        return res.redirect(`/project.html?id=${milestone.project_id}&cancelled=1&milestone=${milestone.id}`);
       }
     }
     return res.redirect("/?cancelled=1");
@@ -644,6 +692,45 @@ export function createApp(options = {}) {
   });
 
   /**
+   * POST /api/milestones/:id/reauthorize — Refresh an authorization after
+   * its three-day honor period. This is optional and does not change status.
+   */
+  app.post("/api/milestones/:id/reauthorize", async (req, res) => {
+    try {
+      const milestone = getMilestone(req.params.id);
+      if (!milestone) return res.status(404).json({ error: "Milestone not found." });
+      if (milestone.status !== STATUS.FUNDED) {
+        return res.status(409).json({ error: "Only funded milestones can be reauthorized." });
+      }
+      if (!milestone.paypal_authorization_id || !milestone.authorized_at) {
+        return res.status(409).json({ error: "This milestone has no authorization to reauthorize." });
+      }
+
+      const hoursOld = (Date.now() - Date.parse(milestone.authorized_at)) / 3_600_000;
+      const minHours = parseFloat(process.env.REAUTH_AFTER_HOURS || "72");
+      if (!options.isTest && hoursOld < minHours) {
+        return res.status(409).json({ error: `Reauthorization is available after ${minHours} hours.` });
+      }
+
+      const previousAuthorizationId = milestone.paypal_authorization_id;
+      const authorization = await paypal.reauthorizeAuthorization(previousAuthorizationId, options);
+      if (!authorization.id) throw new Error("PayPal did not return a new authorization ID.");
+
+      getDb().prepare("UPDATE milestones SET paypal_authorization_id = ?, authorized_at = ? WHERE id = ?")
+        .run(authorization.id, new Date().toISOString(), milestone.id);
+      logEvent({
+        project_id: milestone.project_id,
+        milestone_id: milestone.id,
+        type: "REAUTHORIZED",
+        payload: { previousAuthorizationId, authorizationId: authorization.id, status: authorization.status }
+      });
+      return res.json(getMilestone(milestone.id));
+    } catch (err) {
+      return res.status(err.status || 500).json({ error: err.message });
+    }
+  });
+
+  /**
    * POST /api/admin/reset — Reseed demo project
    */
   app.post("/api/admin/reset", (req, res) => {
@@ -680,6 +767,7 @@ const isDirectRun = process.argv[1] && process.argv[1].endsWith("server.js");
 if (isDirectRun) {
   const PORT = parseInt(process.env.PORT || "3000", 10);
   initDb();
+  const recoveredCount = recoverInterruptedSubmissions();
   seedDemoProject(false); // Seed demo project on boot if DB is empty
 
   const app = createApp();
@@ -688,6 +776,9 @@ if (isDirectRun) {
     console.log(`  PROOFPAY SERVER RUNNING ON PORT ${PORT}`);
     console.log(`  Local URL : http://localhost:${PORT}`);
     console.log(`  Sandbox   : https://api-m.sandbox.paypal.com`);
+    if (recoveredCount > 0) {
+      console.log(`  Recovered : ${recoveredCount} interrupted AI submission(s)`);
+    }
     console.log(`==================================================`);
   });
 }

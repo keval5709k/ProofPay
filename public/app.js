@@ -264,12 +264,20 @@ function initProjectPage() {
   let pollTimer = null;
   let pollCount = 0;
   const draftSubmissions = new Map();
+  const pendingFundingKey = "proofpay_pending_paypal_funding";
+  let fundingReturnNotice = null;
 
   // Handle return notifications
   if (urlParams.get("funded") === "1") {
+    sessionStorage.removeItem(pendingFundingKey);
     showAlert("project-alert", "✓ Milestone successfully funded! Funds are now securely held by PayPal.", "success");
   } else if (urlParams.get("cancelled") === "1") {
-    showAlert("project-alert", "⚠️ PayPal approval was cancelled. Milestone status remains unchanged.", "warning");
+    sessionStorage.removeItem(pendingFundingKey);
+    fundingReturnNotice = {
+      milestoneId: urlParams.get("milestone"),
+      message: "PayPal checkout was cancelled. No funds were authorized. You can try funding this milestone again."
+    };
+    showAlert("project-alert", "PayPal checkout was cancelled. No funds were authorized; the milestone is still ready to fund.", "warning");
   }
 
   // Setup Role Switcher
@@ -339,6 +347,54 @@ function initProjectPage() {
       showAlert("project-alert", `Error loading project: ${err.message}`, "danger");
     }
   }
+
+  // A client can leave PayPal with the browser's Back button instead of the
+  // PayPal cancel URL. Browsers commonly restore this page from their back/
+  // forward cache, including the old disabled "Connecting" button. Fetch the
+  // current server state whenever the workspace returns to the foreground so
+  // the UI is rebuilt with a usable action.
+  let lastReturnRefreshAt = 0;
+  function getIncompleteFundingNotice(now) {
+    const rawPendingFunding = sessionStorage.getItem(pendingFundingKey);
+    if (!rawPendingFunding) return null;
+
+    try {
+      const pendingFunding = JSON.parse(rawPendingFunding);
+      const isCurrentProject = pendingFunding.projectId === projectId;
+      const isRecent = now - pendingFunding.startedAt < 10 * 60 * 1000;
+      if (isCurrentProject && isRecent) {
+        sessionStorage.removeItem(pendingFundingKey);
+        return {
+          milestoneId: pendingFunding.milestoneId,
+          message: "PayPal checkout was not completed. You may have returned before logging in. No funds were authorized, and you can try funding this milestone again."
+        };
+      }
+      if (!isRecent) sessionStorage.removeItem(pendingFundingKey);
+    } catch {
+      sessionStorage.removeItem(pendingFundingKey);
+    }
+    return null;
+  }
+
+  function refreshAfterExternalReturn() {
+    if (document.visibilityState !== "visible") return;
+    const now = Date.now();
+    if (now - lastReturnRefreshAt < 500) return;
+    lastReturnRefreshAt = now;
+    const incompleteFundingNotice = getIncompleteFundingNotice(now);
+    if (incompleteFundingNotice) fundingReturnNotice = incompleteFundingNotice;
+
+    loadProject().then(() => {
+      if (!incompleteFundingNotice) return;
+      showAlert("project-alert", incompleteFundingNotice.message, "warning");
+      const milestoneNotice = document.getElementById(`funding-return-notice-${incompleteFundingNotice.milestoneId}`);
+      milestoneNotice?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }
+
+  window.addEventListener("pageshow", refreshAfterExternalReturn);
+  window.addEventListener("focus", refreshAfterExternalReturn);
+  document.addEventListener("visibilitychange", refreshAfterExternalReturn);
 
   // Render Project Details in Header
   function renderProjectHeader(proj) {
@@ -603,6 +659,15 @@ function initProjectPage() {
       const actionsArea = document.createElement("div");
       actionsArea.className = "milestone-actions";
 
+      if (fundingReturnNotice?.milestoneId === m.id) {
+        const returnNotice = document.createElement("div");
+        returnNotice.id = `funding-return-notice-${m.id}`;
+        returnNotice.className = "alert alert-warning funding-return-notice";
+        returnNotice.setAttribute("role", "status");
+        setText(returnNotice, fundingReturnNotice.message);
+        actionsArea.appendChild(returnNotice);
+      }
+
       // CLIENT ROLE ACTIONS
       if (currentRole === "client") {
         if (m.status === "AWAITING_FUNDING") {
@@ -622,6 +687,13 @@ function initProjectPage() {
           voidBtn.textContent = "Cancel & Void Authorization";
           voidBtn.onclick = () => voidMilestone(m.id, voidBtn);
           actionsArea.appendChild(voidBtn);
+
+          const reauthBtn = document.createElement("button");
+          reauthBtn.className = "btn btn-outline btn-sm";
+          reauthBtn.textContent = "Refresh Authorization";
+          reauthBtn.title = "Available after the PayPal authorization's three-day honor period.";
+          reauthBtn.onclick = () => reauthorizeMilestone(m.id, reauthBtn);
+          actionsArea.appendChild(reauthBtn);
 
           const statusNotice = document.createElement("span");
           statusNotice.className = "help-text";
@@ -875,6 +947,11 @@ function initProjectPage() {
 
       const data = await res.json();
       if (data.approvalUrl) {
+        sessionStorage.setItem(pendingFundingKey, JSON.stringify({
+          projectId,
+          milestoneId,
+          startedAt: Date.now()
+        }));
         window.location.href = data.approvalUrl;
       } else {
         throw new Error("No approval URL returned from PayPal.");
@@ -979,6 +1056,24 @@ function initProjectPage() {
     }
   }
 
+  async function reauthorizeMilestone(milestoneId, button) {
+    button.disabled = true;
+    button.innerHTML = '<span class="spinner"></span> Refreshing authorization...';
+    try {
+      const res = await fetch(`/api/milestones/${encodeURIComponent(milestoneId)}/reauthorize`, { method: "POST" });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || `HTTP ${res.status}`);
+      }
+      await loadProject();
+      showAlert("project-alert", "Authorization refreshed on PayPal.", "success");
+    } catch (err) {
+      button.disabled = false;
+      button.textContent = "Refresh Authorization";
+      showAlert("project-alert", `Could not refresh authorization: ${err.message}`, "danger");
+    }
+  }
+
   // ACTION: Confirm Project & Lock SOW
   const confirmBtn = document.getElementById("btn-confirm-project");
   if (confirmBtn) {
@@ -1037,7 +1132,11 @@ function initProjectPage() {
     };
   }
 
-  loadProject();
+  loadProject().then(() => {
+    if (!fundingReturnNotice?.milestoneId) return;
+    const milestoneNotice = document.getElementById(`funding-return-notice-${fundingReturnNotice.milestoneId}`);
+    milestoneNotice?.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
 }
 
 // Router bootstrap on DOMContentLoaded

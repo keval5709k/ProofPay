@@ -19,7 +19,7 @@ import { test, describe, before } from "node:test";
 import assert from "node:assert/strict";
 import { initDb } from "../src/db.js";
 import { createApp } from "../src/server.js";
-import { STATUS } from "../src/state.js";
+import { STATUS, recoverInterruptedSubmissions } from "../src/state.js";
 import { createCaller } from "./caller.js";
 
 describe("API Routes Integration Tests (Section 10)", () => {
@@ -200,6 +200,79 @@ describe("API Routes Integration Tests (Section 10)", () => {
     assert.equal(voidData.status, STATUS.VOIDED);
   });
 
+  test("Verified webhooks are written to the project ledger and forged webhooks are rejected", async () => {
+    const projRes = await callApi("POST", "/api/projects", {
+      body: { title: "Webhook project", sow_text: "Test SOW", budget_usd: 25, auto_release: true }
+    });
+    const project = await projRes.json();
+    await callApi("POST", `/api/projects/${project.id}/generate-milestones`);
+    const projectData = await (await callApi("GET", `/api/projects/${project.id}`)).json();
+    const milestone = projectData.milestones[0];
+
+    const forged = await callApi("POST", "/webhooks/paypal", {
+      headers: { "paypal-transmission-id": "forged" },
+      body: { id: "WH-forged", event_type: "PAYMENT.AUTHORIZATION.CREATED" }
+    });
+    assert.equal(forged.status, 400);
+
+    const verified = await callApi("POST", "/webhooks/paypal", {
+      headers: { "paypal-transmission-id": "valid-test-webhook" },
+      body: {
+        id: "WH-valid",
+        event_type: "PAYMENT.AUTHORIZATION.CREATED",
+        resource: { id: "AUTH-1", custom_id: milestone.id }
+      }
+    });
+    assert.equal(verified.status, 200);
+
+    const updated = await (await callApi("GET", `/api/projects/${project.id}`)).json();
+    const webhookEvent = updated.events.find((event) => event.type === "WEBHOOK");
+    assert.ok(webhookEvent);
+    assert.equal(webhookEvent.payload.eventId, "WH-valid");
+  });
+
+  test("Reauthorization replaces the authorization ID without changing funded status", async () => {
+    const projRes = await callApi("POST", "/api/projects", {
+      body: { title: "Reauthorization project", sow_text: "Test SOW", budget_usd: 25, auto_release: true }
+    });
+    const project = await projRes.json();
+    await callApi("POST", `/api/projects/${project.id}/generate-milestones`);
+    await callApi("POST", `/api/projects/${project.id}/confirm`);
+    const initial = await (await callApi("GET", `/api/projects/${project.id}`)).json();
+    const milestone = initial.milestones[0];
+    const fund = await (await callApi("POST", `/api/milestones/${milestone.id}/fund`)).json();
+    await callApi("GET", `/paypal/return?milestone=${milestone.id}&token=${fund.orderId}`);
+
+    const result = await callApi("POST", `/api/milestones/${milestone.id}/reauthorize`);
+    assert.equal(result.status, 200);
+    const updated = await result.json();
+    assert.equal(updated.status, STATUS.FUNDED);
+    assert.match(updated.paypal_authorization_id, /^MOCK-REAUTH-/);
+  });
+
+  test("Interrupted AI submissions are unlocked after a server restart", async () => {
+    const projRes = await callApi("POST", "/api/projects", {
+      body: { title: "Recovery project", sow_text: "Test SOW", budget_usd: 25, auto_release: true }
+    });
+    const project = await projRes.json();
+    await callApi("POST", `/api/projects/${project.id}/generate-milestones`);
+    await callApi("POST", `/api/projects/${project.id}/confirm`);
+    const initial = await (await callApi("GET", `/api/projects/${project.id}`)).json();
+    const milestone = initial.milestones[0];
+    const fund = await (await callApi("POST", `/api/milestones/${milestone.id}/fund`)).json();
+    await callApi("GET", `/paypal/return?milestone=${milestone.id}&token=${fund.orderId}`);
+
+    const db = (await import("../src/db.js")).getDb();
+    db.prepare("UPDATE milestones SET status = ?, attempts = 1 WHERE id = ?")
+      .run(STATUS.SUBMITTED, milestone.id);
+
+    assert.equal(recoverInterruptedSubmissions(), 1);
+    const recovered = await (await callApi("GET", `/api/projects/${project.id}`)).json();
+    assert.equal(recovered.milestones[0].status, STATUS.FUNDED);
+    assert.equal(recovered.milestones[0].attempts, 0);
+    assert.ok(recovered.events.some((event) => event.type === "SUBMISSION_RECOVERED_AFTER_RESTART"));
+  });
+
   test("POST /api/admin/reset restores demo seed project with valid admin key", async () => {
     // Without key -> 401
     const noKeyRes = await callApi("POST", "/api/admin/reset");
@@ -237,6 +310,10 @@ describe("API Routes Integration Tests (Section 10)", () => {
     assert.equal(jsRes.status, 200);
     const jsText = await jsRes.text();
     assert.match(jsText, /initProjectPage/);
+    assert.match(jsText, /refreshAfterExternalReturn/);
+    assert.match(jsText, /pageshow/);
+    assert.match(jsText, /PayPal checkout was not completed/);
+    assert.match(jsText, /funding-return-notice/);
   });
 
   test("Submission error recovery: if AI verification fails or times out, milestone reverts to FUNDED and allows resubmission", async () => {

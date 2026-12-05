@@ -228,3 +228,72 @@ export async function voidAuthorization(authorizationId, options = {}) {
   }
 }
 
+/**
+ * Reauthorize an existing authorization after its three-day honor period.
+ * PayPal returns a new authorization ID, which must be used for later capture.
+ */
+export async function reauthorizeAuthorization(authorizationId, options = {}) {
+  if (options.isTest) {
+    return {
+      id: `MOCK-REAUTH-${authorizationId}`,
+      status: "CREATED"
+    };
+  }
+
+  const token = await getAccessToken(options);
+  const res = await fetch(`${SANDBOX_BASE}/v2/payments/authorizations/${authorizationId}/reauthorize`, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({})
+  });
+
+  if (!res.ok) {
+    const errorText = await res.text();
+    throw new Error(`PayPal reauthorize failed [${res.status}]: ${errorText}`);
+  }
+
+  return await res.json();
+}
+
+/** Verify a webhook with PayPal before it is added to the audit ledger. */
+export async function verifyWebhookSignature({ headers, event, options = {} }) {
+  if (options.isTest) {
+    return { verification_status: headers["paypal-transmission-id"] === "valid-test-webhook" ? "SUCCESS" : "FAILURE" };
+  }
+
+  const webhookId = process.env.PAYPAL_WEBHOOK_ID;
+  if (!webhookId) {
+    throw new Error("PAYPAL_WEBHOOK_ID is not configured");
+  }
+
+  const token = await getAccessToken(options);
+  const payload = {
+    auth_algo: headers["paypal-auth-algo"],
+    cert_url: headers["paypal-cert-url"],
+    transmission_id: headers["paypal-transmission-id"],
+    transmission_sig: headers["paypal-transmission-sig"],
+    transmission_time: headers["paypal-transmission-time"],
+    webhook_id: webhookId,
+    webhook_event: event
+  };
+
+  const res = await fetch(`${SANDBOX_BASE}/v1/notifications/verify-webhook-signature`, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(payload)
+  });
+
+  if (!res.ok) {
+    const errorText = await res.text();
+    throw new Error(`PayPal webhook verification failed [${res.status}]: ${errorText}`);
+  }
+
+  return await res.json();
+}
+

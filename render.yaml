@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: proofpay
+    runtime: node
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: PAYPAL_ENV
+        value: sandbox
+      - key: AI_MOCK
+        value: "0"
+      - key: PORT
+        value: "3000"
+      - key: PAYPAL_CLIENT_ID
+        sync: false
+      - key: PAYPAL_CLIENT_SECRET
+        sync: false
+      - key: PAYPAL_WEBHOOK_ID
+        sync: false
+      - key: AI_PROVIDER
+        value: anthropic
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
+        sync: false
+      - key: ADMIN_KEY
+        generateValue: true

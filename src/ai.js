@@ -20,17 +20,17 @@ const PROMPTS_DIR = path.resolve(process.cwd(), "prompts");
 const MAX_SUBMISSION_LENGTH = 20000;
 
 /**
- * Configurable timeout for LLM requests.
- * Default 45 s — large enough for detailed criteria evaluation (~18–28 s observed).
- * Override via AI_TIMEOUT_MS env var.
+ * Configurable timeout for one LLM request. A second total deadline prevents
+ * retries from holding the freelancer UI hostage during a provider outage.
  */
-export const AI_TIMEOUT_MS = parseInt(process.env.AI_TIMEOUT_MS || "45000", 10);
+export const AI_TIMEOUT_MS = parseInt(process.env.AI_TIMEOUT_MS || "25000", 10);
+const AI_TOTAL_TIMEOUT_MS = parseInt(process.env.AI_TOTAL_TIMEOUT_MS || "30000", 10);
 
 /**
  * Max attempts per LLM call (1 initial + retries).
  * Retries fire on 503 / 429 (transient overload) with exponential back-off.
  */
-const AI_MAX_ATTEMPTS = parseInt(process.env.AI_MAX_ATTEMPTS || "3", 10);
+const AI_MAX_ATTEMPTS = parseInt(process.env.AI_MAX_ATTEMPTS || "2", 10);
 const AI_RETRY_BASE_MS = parseInt(process.env.AI_RETRY_BASE_MS || "2000", 10);
 
 function readPrompt(filename) {
@@ -67,7 +67,7 @@ async function callLlm(systemPrompt, userPrompt) {
     throw new Error(`AI_API_KEY is not set in environment.`);
   }
 
-  async function executeRequest() {
+  async function executeRequest(timeoutMs) {
     if (provider === "gemini") {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
       const payload = {
@@ -87,7 +87,7 @@ async function callLlm(systemPrompt, userPrompt) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(AI_TIMEOUT_MS)
+        signal: AbortSignal.timeout(timeoutMs)
       });
 
       if (!res.ok) {
@@ -123,7 +123,7 @@ async function callLlm(systemPrompt, userPrompt) {
           "content-type": "application/json"
         },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(AI_TIMEOUT_MS)
+        signal: AbortSignal.timeout(timeoutMs)
       });
 
       if (!res.ok) {
@@ -143,15 +143,19 @@ async function callLlm(systemPrompt, userPrompt) {
 
   // Retry loop: retries on transient 503 (overloaded) and per-minute 429 (rate-limited).
   // Does NOT retry on quota exhaustion (429 RESOURCE_EXHAUSTED) — those need hours to clear.
-  // Uses exponential back-off: 2 s, 4 s, 8 s … capped by AI_MAX_ATTEMPTS.
+  // The whole verification stays within AI_TOTAL_TIMEOUT_MS, including retry delay.
+  const deadline = Date.now() + Math.max(AI_TOTAL_TIMEOUT_MS, 1000);
   let lastError;
   for (let attempt = 0; attempt < AI_MAX_ATTEMPTS; attempt++) {
     if (attempt > 0) {
       const delayMs = AI_RETRY_BASE_MS * Math.pow(2, attempt - 1);
+      if (Date.now() + delayMs >= deadline) break;
       await new Promise((r) => setTimeout(r, delayMs));
     }
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) break;
     try {
-      const raw = await executeRequest();
+      const raw = await executeRequest(Math.min(AI_TIMEOUT_MS, remainingMs));
       const clean = stripCodeFences(raw);
       const parsed = JSON.parse(clean);
       return parsed;
@@ -171,10 +175,24 @@ async function callLlm(systemPrompt, userPrompt) {
       // Only retry on transient HTTP errors (503 Overloaded, 429 rate-limit per-minute).
       const isTransient = err.statusCode === 503 || err.statusCode === 429;
       const isJsonError = err instanceof SyntaxError;
+      const isTimeout = err?.name === "TimeoutError" || err?.name === "AbortError";
+      if (isTimeout) {
+        throw new Error(`AI verification timed out after ${AI_TOTAL_TIMEOUT_MS / 1000} seconds.`);
+      }
       if (!isTransient && !isJsonError) {
-        throw new Error(`Failed to parse valid JSON from AI model: ${err.message}`);
+        throw err;
       }
     }
+  }
+  if (Date.now() >= deadline) {
+    throw new Error(`AI verification timed out after ${AI_TOTAL_TIMEOUT_MS / 1000} seconds.`);
+  }
+  if (lastError?.statusCode === 503) {
+    const error = new Error(
+      "Gemini is temporarily busy. Your work was not evaluated or charged; please retry in a few minutes."
+    );
+    error.statusCode = 503;
+    throw error;
   }
   throw new Error(`Failed to parse valid JSON from AI model: ${lastError.message}`);
 }

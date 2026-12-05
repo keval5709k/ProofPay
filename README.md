@@ -130,6 +130,16 @@ Automated tests use Node's built-in test runner (`node:test`):
 npm test
 ```
 
+## Demo Walkthrough
+
+1. Open the app and select **Load Demo Project**.
+2. As the client, fund the first milestone in PayPal Sandbox. The authorization holds sandbox funds; it does not pay the freelancer yet.
+3. Switch to the freelancer perspective and submit [`demo-assets/weak.txt`](demo-assets/weak.txt). ProofPay returns evidence-based feedback and requests a revision.
+4. Submit [`demo-assets/good.txt`](demo-assets/good.txt). The criteria pass, and auto-release captures the sandbox authorization. The milestone card and audit ledger show the resulting PayPal IDs.
+5. The client can manually approve or void a milestone routed to review. A hosted deployment can additionally display verified PayPal webhook events in its ledger.
+
+For a concise judge click-path and webhook setup, see [`docs/JUDGE_GUIDE.md`](docs/JUDGE_GUIDE.md). The deployment blueprint is in [`render.yaml`](render.yaml).
+
 ---
 
 ## Known Limitations
@@ -139,6 +149,7 @@ npm test
 - **Reauthorization**: Demonstrated in code and sandbox tests, but subject to PayPal sandbox limitations on elapsed time.
 - **Role Switcher**: The UI includes a client/freelancer perspective toggle for demonstration purposes; production deployments require full authentication.
 - **Sandbox Only**: Built exclusively for PayPal sandbox environments; safeguards prevent execution in live environments.
+- **Hosted Database**: Render's standard web-service disk is ephemeral; the demo project is reseeded whenever the database is empty.
 
 ---
 

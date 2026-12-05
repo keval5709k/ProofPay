@@ -168,6 +168,42 @@ export function getMilestone(id) {
   return db.prepare("SELECT * FROM milestones WHERE id = ?").get(id);
 }
 
+/**
+ * A server can be stopped while an upstream AI request is in progress. The
+ * prior request can no longer complete after restart, so unlock those
+ * transient SUBMITTED milestones. The attempt count identifies their prior
+ * state: first attempt came from FUNDED; a later attempt came from
+ * REVISION_REQUESTED. The in-flight attempt is also removed, matching the
+ * normal error path, so an interrupted provider request does not consume a
+ * freelancer's revision opportunity.
+ */
+export function recoverInterruptedSubmissions() {
+  const db = getDb();
+  const interrupted = db
+    .prepare("SELECT id, project_id, attempts FROM milestones WHERE status = ?")
+    .all(STATUS.SUBMITTED);
+
+  const recover = db.transaction(() => {
+    for (const milestone of interrupted) {
+      const restoredStatus = milestone.attempts > 1
+        ? STATUS.REVISION_REQUESTED
+        : STATUS.FUNDED;
+      const restoredAttempts = Math.max(0, milestone.attempts - 1);
+      db.prepare("UPDATE milestones SET status = ?, attempts = ? WHERE id = ? AND status = ?")
+        .run(restoredStatus, restoredAttempts, milestone.id, STATUS.SUBMITTED);
+      logEvent({
+        project_id: milestone.project_id,
+        milestone_id: milestone.id,
+        type: "SUBMISSION_RECOVERED_AFTER_RESTART",
+        payload: { restoredTo: restoredStatus, restoredAttempts }
+      });
+    }
+  });
+
+  recover();
+  return interrupted.length;
+}
+
 export function getProjectWithMilestones(projectId) {
   const project = getProject(projectId);
   if (!project) return null;
